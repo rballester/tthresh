@@ -38,6 +38,40 @@ struct {
 // Writing
 /*********/
 
+// class Writer {
+//     public:
+//         Writer(string output_file) {
+//             output_file = output_file;
+//             bool write_to_buffer = false;
+
+//             if (output_file == "") {
+//                 write_to_buffer = true;
+//             }
+//             else
+//                 open_write(output_file);
+//         }
+
+//         void write_stream(unsigned char *buf, size_t bytes_to_write) {
+//             ::write_stream(buf, bytes_to_write);
+//         }
+
+//         void open_wbit() {
+//             ::open_wbit();
+//         }
+
+//         void write_bits(uint64_t bits, char to_write) {
+//             ::write_bits(bits, to_write);
+//         }
+
+//         void close_wbit() {
+//             ::close_wbit();
+//         }
+
+//         void close_write() {
+//             ::close_write();
+//         }
+// };
+
 // Call open_wbit() before write_bits()
 // If write_bits() has been called, call close_wbit() before write_stream()
 

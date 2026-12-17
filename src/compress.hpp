@@ -40,6 +40,12 @@ typedef struct {
 
 vector<uint64_t> encode_array(dimensions d, double* c, size_t size, double sse, core_struct& core_info, bool verbose=false) {
 
+    // Save c as a raw array as a new file
+    // ofstream raw_file("raw_file", ios::out | ios::binary);
+    // raw_file.write(reinterpret_cast<char*>(c), size*sizeof(double));
+    // raw_file.close();
+    // exit(0);
+
     // If size is 0 (only happens if data was all zeros), return empty vector
     if (size == 0)
         return vector<uint64_t>();
@@ -75,7 +81,7 @@ vector<uint64_t> encode_array(dimensions d, double* c, size_t size, double sse, 
     long i = 0; // Used to find the breakpoint
     double incurred_sse = 0; // Only for core: total SSE incurred
     
-
+    cout << maximum << " " << k << " " << msplane << endl;
     // loop over bit planes
     double m;
     for (m = std::ldexp(1., k + 1); k < msplane; m *= 2, k++) {
@@ -137,6 +143,10 @@ vector<uint64_t> encode_array(dimensions d, double* c, size_t size, double sse, 
     /**************/
 
     double scale = ldexp(1, 63-ilogb(maximum));
+
+    cout << maximum << " " << k << " " << msplane << endl;
+    cout << "scale " << scale << endl;
+    // exit(0);
 
     uint64_t tmp;
     memcpy(&tmp, (void*)&scale, sizeof(scale));
@@ -231,6 +241,7 @@ vector<uint64_t> encode_array(dimensions d, double* c, size_t size, double sse, 
         write_bits(all_raw, 1);
         write_bits(done, 1);
         total_bits += 2;
+        cout << "total_bits = " << total_bits << endl;
 
         if (done)
             break;
@@ -242,12 +253,15 @@ vector<uint64_t> encode_array(dimensions d, double* c, size_t size, double sse, 
     // Save signs of significant coefficients
     /****************************************/
 
+    int NSIGNS = 0;
     for (size_t i = 0; i < size; ++i) {
         if (current[i] > 0) {
             write_bits((c[i] > 0), 1);
             total_bits++;
+            NSIGNS++;
         }
     }
+    cout << "NSIGNS = " << NSIGNS << endl;
 
     if (core_info.is_core) {
         double core_eps_delta = sqrt(k_sse / (normsq - incurred_sse));
@@ -330,6 +344,7 @@ double *compress(dimensions d, string input_file, string compressed_file, string
     // Save tensor dimensionality, sizes and type
     /********************************************/
 
+    // writer = Writer(compressed_file);
     open_write(compressed_file.c_str());
     write_stream(reinterpret_cast < unsigned char *> (&d.n), sizeof(d.n));
     write_stream(reinterpret_cast < unsigned char *> (&d.s[0]), d.n*sizeof(d.s[0]));

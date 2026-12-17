@@ -193,7 +193,8 @@ int main(int argc, char *argv[])
     if (skip_bytes_flag and skip_bytes % sizeof(double))
         display_error("Due to alignment, only headers whose size is multiple of " + to_string(sizeof(double)) + " are supported");
 
-    if (not compressed_flag or compressed_file == "")
+    // if (not compressed_flag or compressed_file == "")
+    if (not compressed_flag)
         display_error("Specify a file name for the compressed data set (-c)");
 
     if (output_flag) {
