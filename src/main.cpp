@@ -17,11 +17,12 @@ namespace {
 
 void print_usage() {
     std::cout << R"(
-tthresh: a multidimensional data compressor
+tthresh )" << version << R"(: a multidimensional data compressor
 
 Usage: tthresh <options>
 
 	-h                        - Print this usage information and exit
+	--version                 - Print the version and exit
 	-i <input file>           - Input dataset in raw format. Either -i or -o (or both) must be specified
 	-c <compressed file>      - Name for the compressed result
 	-o [cutout] <output file> - If given, the compressed file (-c) will be decompressed to this file name
@@ -198,6 +199,10 @@ Args parse(int argc, char* argv[]) {
 int main(int argc, char* argv[]) {
     if (argc == 1) {
         print_usage();
+        return 0;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--version") {
+        std::cout << "tthresh " << version << " (compressed format version " << int(format_version) << ")\n";
         return 0;
     }
     const Args args = parse(argc, argv);

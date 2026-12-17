@@ -65,7 +65,9 @@ add_library(tthresh_lib STATIC
   src/decompress.cpp
   src/slice.cpp
   src/tucker.cpp)
-target_include_directories(tthresh_lib PUBLIC src)
+# The version lives in project() above; this exposes it to the code
+configure_file(src/version.hpp.in ${PROJECT_BINARY_DIR}/generated/version.hpp @ONLY)
+target_include_directories(tthresh_lib PUBLIC src ${PROJECT_BINARY_DIR}/generated)
 target_link_libraries(tthresh_lib PUBLIC Eigen3::Eigen)
 target_compile_options(tthresh_lib PRIVATE
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
@@ -112,6 +114,9 @@ if(TTHRESH_TESTS)
             -DDATA=${PROJECT_SOURCE_DIR}/data/3D_sphere_64_uchar.raw
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}
             -P ${PROJECT_SOURCE_DIR}/tests/cli_roundtrip.cmake)
+  add_test(NAME cli_version COMMAND tthresh --version)
+  set_tests_properties(cli_version PROPERTIES
+    PASS_REGULAR_EXPRESSION "^tthresh ${PROJECT_VERSION} \\(compressed format version [0-9]+\\)")
 endif()
 
 if(TTHRESH_FUZZ)

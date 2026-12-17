@@ -21,8 +21,8 @@ namespace tthresh {
 // The meta stream (range coded) holds the core parameters and the factors;
 // the segments hold the core's bit planes, split for parallel decoding.
 inline constexpr char kMagic[4] = {'T', 'T', 'H', '2'};
-// Bumped whenever the layout or the coding changes; decoders reject newer versions
-inline constexpr uint8_t kFormatVersion = 1;
+// Bumped whenever the layout or the coding changes; decoders reject other versions
+inline constexpr uint8_t kFormatVersion = format_version;
 
 class ByteWriter {
 public:
