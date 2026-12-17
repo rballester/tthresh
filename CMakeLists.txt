@@ -12,6 +12,11 @@ endif()
 option(TTHRESH_NATIVE "Optimize for the host CPU (-march=native)" OFF)
 option(TTHRESH_OPENMP "Use OpenMP if available" ON)
 option(TTHRESH_TESTS "Build the tests" ON)
+option(TTHRESH_FUZZ "Build everything with sanitizers, plus the decompression fuzzer" OFF)
+if(TTHRESH_FUZZ)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
+  add_link_options(-fsanitize=address,undefined)
+endif()
 # A fast BLAS (Accelerate, MKL, OpenBLAS...) speeds up the Tucker decomposition
 # several-fold. Off by default except on Apple, since elsewhere CMake may find
 # the slow reference BLAS; set BLA_VENDOR to pick one (e.g. -DBLA_VENDOR=Intel10_64lp).
@@ -64,6 +69,10 @@ target_include_directories(tthresh_lib PUBLIC src)
 target_link_libraries(tthresh_lib PUBLIC Eigen3::Eigen)
 target_compile_options(tthresh_lib PRIVATE
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
+# The coders replay the decoder's arithmetic on the encoder side; keep compilers
+# from fusing multiply-adds so that every platform rounds the same way
+set_source_files_properties(src/coder.cpp PROPERTIES COMPILE_OPTIONS
+  "$<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-ffp-contract=off>")
 if(OpenMP_CXX_FOUND)
   target_link_libraries(tthresh_lib PUBLIC OpenMP::OpenMP_CXX)
 endif()
@@ -97,10 +106,15 @@ if(TTHRESH_TESTS)
   enable_testing()
   add_executable(tthresh_tests tests/tests.cpp)
   target_link_libraries(tthresh_tests PRIVATE tthresh_lib)
-  add_test(NAME unit COMMAND tthresh_tests)
+  add_test(NAME unit COMMAND tthresh_tests ${PROJECT_SOURCE_DIR}/tests/data)
   add_test(NAME cli_roundtrip
     COMMAND ${CMAKE_COMMAND} -DTTHRESH=$<TARGET_FILE:tthresh>
             -DDATA=${PROJECT_SOURCE_DIR}/data/3D_sphere_64_uchar.raw
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}
             -P ${PROJECT_SOURCE_DIR}/tests/cli_roundtrip.cmake)
+endif()
+
+if(TTHRESH_FUZZ)
+  add_executable(fuzz_decompress tests/fuzz_decompress.cpp)
+  target_link_libraries(fuzz_decompress PRIVATE tthresh_lib)
 endif()

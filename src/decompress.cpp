@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "coder.hpp"
 #include "util.hpp"
 
@@ -15,11 +16,13 @@ template <class T>
 void from_doubles(const std::vector<double>& x, uint8_t* out) {
 #pragma omp parallel for schedule(static)
     for (ptrdiff_t i = 0; i < ptrdiff_t(x.size()); ++i) {
+        // Round and clamp to the type's range (only corrupt files can produce NaN)
+        const double lo = double(std::numeric_limits<T>::lowest()), hi = double(std::numeric_limits<T>::max());
         T v;
-        if constexpr (std::is_integral_v<T>)  // Round and clamp to the type's range
-            v = T(std::round(std::clamp(x[i], double(std::numeric_limits<T>::lowest()), double(std::numeric_limits<T>::max()))));
+        if constexpr (std::is_integral_v<T>)
+            v = std::isnan(x[i]) ? T(0) : T(std::round(std::clamp(x[i], lo, hi)));
         else
-            v = T(x[i]);
+            v = std::isnan(x[i]) ? std::numeric_limits<T>::quiet_NaN() : T(std::clamp(x[i], lo, hi));
         std::memcpy(out + i * sizeof(T), &v, sizeof(T));
     }
 }
@@ -31,19 +34,32 @@ Tensor decompress(const std::vector<uint8_t>& compressed, DecompressOptions opts
     for (char c : kMagic)
         if (in.get<uint8_t>() != uint8_t(c))
             throw std::runtime_error("not a tthresh 2 compressed file (files from older versions are not supported)");
+    if (const uint8_t version = in.get<uint8_t>(); version != kFormatVersion)
+        throw std::runtime_error("compressed with format version " + std::to_string(version) + ", but this tthresh reads version " +
+                                 std::to_string(kFormatVersion) + (version > kFormatVersion ? "; please update tthresh" : ""));
     const size_t n = in.get<uint8_t>();
+    if (n == 0)
+        throw std::runtime_error("corrupt compressed stream");
     Tensor out;
-    for (size_t k = 0; k < n; ++k)
+    size_t total = 1;
+    for (size_t k = 0; k < n; ++k) {
         out.sizes.push_back(in.get<uint32_t>());
+        if (out.sizes.back() == 0 || total > (SIZE_MAX / 8) / out.sizes.back())
+            throw std::runtime_error("corrupt compressed stream");
+        total *= out.sizes.back();
+    }
     out.type = DType(in.get<uint8_t>());
     dtype_size(out.type);  // Validates the type
     const Dims dims(out.sizes.begin(), out.sizes.end());
-    Dims core_dims(n);  // After ST-HOSVD truncation
+    Dims core_dims(n);  // Smaller than dims if singular vectors were truncated
     for (size_t k = 0; k < n; ++k)
-        if ((core_dims[k] = in.get<uint32_t>()) > dims[k])
+        if ((core_dims[k] = in.get<uint32_t>()) > dims[k] || core_dims[k] == 0)
             throw std::runtime_error("corrupt compressed stream");
     const uint64_t meta_size = in.get<uint64_t>();
-    std::vector<uint64_t> segment_sizes(in.get<uint32_t>());
+    const uint32_t segment_count = in.get<uint32_t>();
+    if (segment_count > compressed.size() / 8)
+        throw std::runtime_error("corrupt compressed stream");
+    std::vector<uint64_t> segment_sizes(segment_count);
     for (auto& s : segment_sizes)
         s = in.get<uint64_t>();
     const std::vector<uint8_t> meta_bytes = in.take(meta_size);

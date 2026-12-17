@@ -6,6 +6,9 @@
 
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <iostream>
 #include <random>
 
@@ -167,12 +170,48 @@ static void test_end_to_end() {
     CHECK(rz.bytes == zeros.bytes);
 }
 
-int main() {
+static std::vector<uint8_t> read_file(const std::string& name) {
+    std::ifstream f(name, std::ios::binary);
+    CHECK(bool(f));
+    return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+}
+
+// Files compressed by an earlier build must decode (on any platform) to what
+// that build decoded. Regenerate them only when kFormatVersion changes.
+static void test_golden(const std::string& dir) {
+    for (const char* name : {"smooth_float_p25", "smooth_float_p45", "sphere32_uchar_p35"}) {
+        const Tensor r = decompress(read_file(dir + "/" + name + ".tth"), {});
+        const std::vector<uint8_t> expected = read_file(dir + "/" + name + ".expected");
+        CHECK(r.bytes.size() == expected.size());
+        if (r.bytes.size() != expected.size())
+            continue;
+        if (r.type == DType::Float32) {
+            std::vector<float> a(r.bytes.size() / 4), b(a.size());
+            std::memcpy(a.data(), r.bytes.data(), r.bytes.size());
+            std::memcpy(b.data(), expected.data(), expected.size());
+            double max_diff = 0;
+            for (size_t i = 0; i < a.size(); ++i)
+                max_diff = std::max(max_diff, double(std::fabs(a[i] - b[i])));
+            CHECK(max_diff < 1e-5);  // The data range is about 3
+        } else {  // Rounding may flip a value that sits right at .5
+            size_t off = 0;
+            for (size_t i = 0; i < expected.size(); ++i) {
+                CHECK(std::abs(int(r.bytes[i]) - int(expected[i])) <= 1);
+                off += r.bytes[i] != expected[i];
+            }
+            CHECK(off * 1000 <= expected.size());
+        }
+    }
+}
+
+int main(int argc, char* argv[]) {
     test_range_coder();
     test_hosvd();
     test_core_coder();
     test_factor_coder();
     test_end_to_end();
+    if (argc > 1)
+        test_golden(argv[1]);
     if (failures)
         std::cerr << failures << " check(s) failed\n";
     else

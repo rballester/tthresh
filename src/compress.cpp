@@ -248,6 +248,7 @@ std::vector<uint8_t> encode_decomposition(std::vector<double> core, const Dims& 
     ByteWriter out;
     for (char c : kMagic)
         out.put(uint8_t(c));
+    out.put(kFormatVersion);
     out.put(uint8_t(n));
     for (uint32_t s : input.sizes)
         out.put(s);

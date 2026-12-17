@@ -40,8 +40,11 @@ This produces the executable `build/tthresh`. Useful CMake options:
 
 - `-DTTHRESH_BLAS=ON|OFF`: use a BLAS library for the Tucker decomposition, which makes it several times faster. On by default on macOS (Accelerate); elsewhere, turn it on together with e.g. `-DBLA_VENDOR=Intel10_64lp` (MKL) or `-DBLA_VENDOR=OpenBLAS`.
 - `-DTTHRESH_NATIVE=ON`: optimize for the host CPU.
+- `-DTTHRESH_FUZZ=ON`: build with AddressSanitizer and UBSan, plus `fuzz_decompress`, a fuzzer for the decompressor (`ASAN_OPTIONS=allocator_may_return_null=1 build/fuzz_decompress 10000 tests/data/*.tth`).
 
-**Note:** version 2 uses a new compressed format, which is smaller and faster to decode. Files compressed with earlier versions must be decompressed with those versions.
+Run the tests with `ctest --test-dir build`.
+
+**Note:** version 2 uses a new compressed format, which is smaller and faster to decode. Files compressed with earlier versions must be decompressed with those versions. Compressed files carry a format version, and tthresh refuses files from a newer format with a clear message.
 
 ### Usage
 

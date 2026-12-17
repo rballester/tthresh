@@ -20,3 +20,18 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build --build-config Release --output-on-failure
+
+  sanitizers-and-fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTTHRESH_FUZZ=ON -DCMAKE_CXX_COMPILER=clang++
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Fuzz the decompressor
+        env:
+          ASAN_OPTIONS: allocator_may_return_null=1:detect_leaks=0
+        run: ./build/fuzz_decompress 5000 tests/data/*.tth

@@ -15,12 +15,14 @@
 namespace tthresh {
 
 // Compressed file layout (integers little-endian):
-//   magic "TTH2", n (u8), sizes (n x u32), type (u8), core sizes (n x u32),
+//   magic "TTH2", format version (u8), n (u8), sizes (n x u32), type (u8), core sizes (n x u32),
 //   meta length (u64), segment count (u32), segment lengths (u64 each),
 //   meta stream, segment streams.
 // The meta stream (range coded) holds the core parameters and the factors;
 // the segments hold the core's bit planes, split for parallel decoding.
 inline constexpr char kMagic[4] = {'T', 'T', 'H', '2'};
+// Bumped whenever the layout or the coding changes; decoders reject newer versions
+inline constexpr uint8_t kFormatVersion = 1;
 
 class ByteWriter {
 public:
