@@ -28,14 +28,23 @@ git clone https://github.com/rballester/tthresh.git
 
 ### Compilation
 
-Use [CMake](https://cmake.org/) to generate an executable ```tthresh```:
+You need [CMake](https://cmake.org/) 3.20 or later and a C++20 compiler. [Eigen](https://eigen.tuxfamily.org) is used if installed, and otherwise downloaded automatically (version 5.0.1). OpenMP is optional but strongly recommended (on macOS: `brew install libomp`).
 
 ```
-mkdir build
-cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..
-make
+cmake -S . -B build
+cmake --build build --parallel
+ctest --test-dir build   # optional: run the tests
 ```
+
+This produces the executable `build/tthresh`. Useful CMake options:
+
+- `-DTTHRESH_BLAS=ON|OFF`: use a BLAS library for the Tucker decomposition, which makes it several times faster. On by default on macOS (Accelerate); elsewhere, turn it on together with e.g. `-DBLA_VENDOR=Intel10_64lp` (MKL) or `-DBLA_VENDOR=OpenBLAS`.
+- `-DTTHRESH_NATIVE=ON`: optimize for the host CPU.
+- `-DTTHRESH_FUZZ=ON`: build with AddressSanitizer and UBSan, plus `fuzz_decompress`, a fuzzer for the decompressor (`ASAN_OPTIONS=allocator_may_return_null=1 build/fuzz_decompress 10000 tests/data/*.tth`).
+
+Run the tests with `ctest --test-dir build`.
+
+**Note:** version 2 uses a new compressed format, which is smaller and faster to decode. Files compressed with earlier versions must be decompressed with those versions. Compressed files carry a format version, and tthresh refuses files from another format with a clear message. `tthresh --version` prints both versions; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ### Usage
 
@@ -76,6 +85,15 @@ tthresh -i data/3D_sphere_64_uchar.raw -t uchar -s 64 64 64 -p 30 -c data/comp.r
 [<img src="https://github.com/rballester/tthresh/blob/master/images/decimation.png" width="512" title="Foot">](https://github.com/rballester/tthresh/raw/master/images/decimation.png)
 
 To get more info on the available options, run ```tthresh -h```.
+
+### Benchmarks
+
+`bench/bench.py` measures rate-distortion, speed and memory on real data sets (e.g. from the [Open SciVis Datasets](https://klacansky.com/open-scivis-datasets/)), and `bench/compare.py` compares two runs (BD-rate, timings, plots):
+
+```
+python3 bench/bench.py --bin build/tthresh --data-dir <folder with the .raw files> --out new.jsonl
+python3 bench/compare.py old.jsonl new.jsonl --plot rd.png
+```
 
 ### Acknowledgments
 

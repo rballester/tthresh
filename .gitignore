@@ -1,0 +1,12 @@
+# Build directories
+build*/
+cmake-build-*/
+
+# Editor settings
+.vscode/
+.idea/
+
+# Outputs of the toy example in the README
+data/comp.raw
+data/decomp.raw
+__pycache__/
