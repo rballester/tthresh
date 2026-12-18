@@ -5,7 +5,7 @@ tthresh follows [semantic versioning](https://semver.org). The version is set in
 files carry their own format version, which changes only when the format does;
 a change of format is a major release.
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-18)
 
 A rewrite of the codec and the code base. Files from 1.x cannot be read; decompress
 them with tthresh 1.x.
