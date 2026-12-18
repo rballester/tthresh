@@ -27,4 +27,4 @@ them with tthresh 1.x.
 ## 1.x
 
 The original implementation, described in the TVCG 2020 paper. It had no
-version numbers; it is the history of the `master` branch up to commit 02df038.
+version numbers; it is the history of the `master` branch up to commit 2dbad4e, tagged `v1.0.0`.
