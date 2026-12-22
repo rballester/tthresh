@@ -18,7 +18,7 @@ namespace tthresh {
 // Release version (semantic versioning), e.g. "2.0.0". The compressed format has
 // its own version, stored in every file: a release can only read its own format.
 inline constexpr const char* version = TTHRESH_VERSION;
-inline constexpr uint8_t format_version = 1;
+inline constexpr uint8_t format_version = 2;
 
 enum class DType : uint8_t { UInt8 = 0, UInt16 = 1, Int32 = 2, Float32 = 3, Float64 = 4 };
 size_t dtype_size(DType t);

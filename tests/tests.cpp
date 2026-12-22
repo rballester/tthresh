@@ -79,6 +79,7 @@ static void test_hosvd() {
 }
 
 static void test_core_coder() {
+    const Dims dims = {50, 40, 25};
     const size_t n = 50000;
     std::mt19937_64 rng(3);
     std::exponential_distribution<double> e(1.0);
@@ -90,14 +91,15 @@ static void test_core_coder() {
         auto y = x;
         Encoder meta;
         std::vector<std::vector<uint8_t>> segments;
-        encode_core(meta, segments, plan_core(y, target), y);
+        encode_core(meta, segments, plan_core(y, target), y, dims);
         double sse = 0;
         for (size_t i = 0; i < n; ++i)
             sse += (x[i] - y[i]) * (x[i] - y[i]);
         CHECK(sse <= target);
+        CHECK(sse >= 0.99 * target);  // The step is not finer than needed
         const auto bytes = meta.finish();
         Decoder dec(bytes.data(), bytes.size());
-        const auto z = decode_core(dec, segments, n);
+        const auto z = decode_core(dec, segments, dims);
         CHECK(z == y);  // The encoder knows exactly what the decoder will reconstruct
     }
 }

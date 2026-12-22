@@ -106,9 +106,34 @@ std::vector<double> weighted_factor(const MatrixXd& U, const std::vector<double>
 }
 
 // Quantization step for the factors. Their columns are weighted by the core
-// slice norms, so their errors are on the same scale as the core's; at equal
-// steps the rate spent on each yields the same error reduction at the margin.
-double factor_step(const CorePlan& plan) { return plan.step(); }
+// slice norms, so their errors are on the same scale as the core's. In theory equal
+// steps are best at high rates; in practice slightly finer factors cost next
+// to nothing there, and save several percent at low rates.
+double factor_step(const CorePlan& plan) { return 0.75 * plan.step; }
+
+// Estimated squared error of the decompressed tensor due to coding the weighted factors.
+// The errors of different factors are taken as independent, except for
+// how much they scale the leading component: there they multiply, which matters
+// when that component is most of the data (e.g. its mean) and the step is coarse.
+double factors_error(const std::vector<std::vector<double>>& factors, const Dims& sizes, double step) {
+    double sum = 0, product = 1, squares = 0, weight = 0;
+    for (size_t k = 0; k < factors.size(); ++k) {
+        sum += factor_error(factors[k], step);
+        double energy = 0, scaled = 0;
+        for (size_t i = 0; i < std::min(sizes[k], factors[k].size()); ++i) {
+            const double x = factors[k][i];
+            energy += x * x;
+            scaled += x * step * std::round(x / step);
+        }
+        if (energy == 0)
+            continue;
+        weight = std::max(weight, energy);
+        const double gain = scaled / energy;
+        product *= gain;
+        squares += (gain - 1) * (gain - 1);
+    }
+    return sum + weight * std::max((product - 1) * (product - 1) - squares, 0.0);
+}
 
 // Ranks the core will have once decoded according to `plan`
 std::vector<size_t> significant_ranks(const CorePlan& plan, const Dims& dims) {
@@ -195,31 +220,27 @@ std::vector<uint8_t> encode_decomposition(std::vector<double> core, const Dims& 
                                           const Tensor& input, double sse, bool verbose) {
     const size_t n = dims.size();
 
-    // The factors' error adds to the core's, so it is estimated and taken out
-    // of the core's budget (both scale with the step squared).
+    // The factors are quantized with a step tied to the core's, so
+    // one step is sought that keeps their joint error within the target
     CorePlan plan;
     {
         Step step(verbose, "Planning");
-        plan = plan_core(core, sse);
         const auto norms = slice_norms(core, dims);
-        double core_budget = sse;
-        for (int iter = 0; iter < 10 && !plan.empty(); ++iter) {
-            const double core_sse = replan_core(plan, core, core_budget);
-            const auto ranks = significant_ranks(plan, dims);
-            double factor_sse = 0;
+        const Dims sizes(input.sizes.begin(), input.sizes.end());
+        plan = plan_core(core, sse, [&](const CorePlan& p) {
+            const auto ranks = significant_ranks(p, dims);
+            std::vector<std::vector<double>> factors;
             for (size_t k = 0; k < n; ++k)
-                factor_sse += factor_error(weighted_factor(Us[k], norms[k], ranks[k]), factor_step(plan));
-            if (core_sse + factor_sse <= sse)
-                break;
-            core_budget *= 0.99 * sse / (core_sse + factor_sse);  // Both errors scale with the step squared
-        }
+                factors.push_back(weighted_factor(Us[k], norms[k], ranks[k]));
+            return factors_error(factors, sizes, factor_step(p));
+        });
     }
 
     Encoder meta;
     std::vector<std::vector<uint8_t>> segments;
     {
         Step step(verbose, "Encoding core");
-        encode_core(meta, segments, plan, core);
+        encode_core(meta, segments, plan, core, dims);
     }
 
     const auto norms = slice_norms(core, dims);
@@ -289,7 +310,8 @@ double energy(const std::vector<double>& x) {
 // Like ATC (Baert and Vannieuwenhoven, 2023), part of the error budget may go to
 // dropping singular vectors before quantization. That pays off only at low rates
 // (under about 1 bit per value), and by an amount that depends on the data, so
-// there larger fractions are tried while they keep shrinking the output.
+// there larger fractions are tried while they keep shrinking the output. As smaller
+// cores are also faster to decode, outputs up to 0.5% larger than the smallest are accepted.
 std::vector<uint8_t> encode_tensor(std::vector<double> core, const Tensor& input, double sse, bool verbose) {
     Dims dims(input.sizes.begin(), input.sizes.end());
     std::vector<MatrixXd> Us;
@@ -300,6 +322,7 @@ std::vector<uint8_t> encode_tensor(std::vector<double> core, const Tensor& input
     const auto norms = slice_norms(core, dims);
     const double total = energy(core);
     std::vector<uint8_t> best = encode_decomposition(std::move(core), dims, Us, input, sse, verbose);
+    size_t smallest = best.size();
     for (double fraction : {0.25, 0.5}) {
         if (best.size() >= numel(dims) / 8.0)  // Only at low rates: under 1 bit per value
             break;
@@ -320,8 +343,9 @@ std::vector<uint8_t> encode_tensor(std::vector<double> core, const Tensor& input
         if (verbose)
             std::cout << "Truncating singular vectors (" << fraction << " of the error budget): " << bytes.size()
                       << " instead of " << best.size() << " bytes\n";
-        if (bytes.size() >= best.size())
+        if (double(bytes.size()) > 1.005 * double(smallest))
             break;
+        smallest = std::min(smallest, bytes.size());
         best = std::move(bytes);
     }
     return best;

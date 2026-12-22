@@ -86,7 +86,7 @@ Tensor decompress(const std::vector<uint8_t>& compressed, DecompressOptions opts
     std::vector<std::vector<double>> norms;
     {
         Step step(opts.verbose, "Decoding core");
-        core = decode_core(meta, segments, numel(core_dims));
+        core = decode_core(meta, segments, core_dims);
         segments.clear();
         norms = slice_norms(core, core_dims);
         ranks = ranks_from_norms(norms);

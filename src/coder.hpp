@@ -1,48 +1,52 @@
 // Coding of the Tucker core (by bit planes) and the factor matrices (by prediction).
 //
-// Core magnitudes are scaled so that the largest one has its top bit in plane 62,
-// then coded plane by plane, from the most significant down. Within a plane:
-//  - coefficients that are already significant get one refinement bit,
-//    modeled by how many planes ago they became significant;
-//  - runs of still-insignificant coefficients are coded with adaptive
-//    Exp-Golomb codes; each run ends at a newly significant coefficient,
-//    whose sign follows.
-// The decoder reconstructs each significant coefficient at the midpoint of
-// its uncertainty interval, and the encoder measures its error exactly.
+// Core magnitudes are divided by a real-valued step, chosen to meet the error
+// target exactly, and rounded to integers with a dead zone around zero. These
+// are coded plane by plane, from the most significant down. Within a plane:
+//  - coefficients that are already significant get one refinement bit, modeled
+//    by how many planes ago they became significant and by their neighbors;
+//  - insignificant coefficients next to significant ones get one modeled bit;
+//  - runs of the other coefficients are coded with adaptive Exp-Golomb codes;
+//    each run ends at a newly significant coefficient.
+// The sign follows when a coefficient becomes significant.
+// The decoder reconstructs coefficients at the mean of their quantization
+// interval (sent per class of magnitude), and the encoder measures its error exactly.
 #pragma once
 
 #include "bitstream.hpp"
 
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace tthresh {
 
-// How the core will be coded: its quantized magnitudes (bits 0-62) and signs
-// (bit 63), and the last plane L, coded only for the first bp coefficients
-// (planes above L are coded for all of them).
+// Where each class of coefficients is reconstructed within its uncertainty interval, in 1/256ths
+constexpr int kOffsets = 3;
+using Offsets = std::array<uint8_t, kOffsets>;
+
+// How the core will be coded: its quantization step, and its quantized magnitudes (bits 0-62) and signs (bit 63)
 struct CorePlan {
-    int exponent = 0;  // Largest magnitude is in [2^exponent, 2^(exponent+1))
-    double scale = 0;  // Factor that maps magnitudes to integers with the largest in plane 62
+    double step = 0;
+    Offsets offsets = {};
     std::vector<uint64_t> Q;
-    int L = 0;
-    size_t bp = 0;
     bool empty() const { return Q.empty(); }
-    bool significant(size_t i) const;  // Whether coefficient i will be nonzero after decoding
-    double step() const;               // Quantization step of the last plane, in data units
+    bool significant(size_t i) const { return Q[i] << 1; }  // Whether coefficient i will be nonzero after decoding
 };
 
-// Plans the coarsest plane/breakpoint that keeps the squared error of `x`
-// within `target_sse`, and returns that error
-CorePlan plan_core(const std::vector<double>& x, double target_sse);
-double replan_core(CorePlan& plan, const std::vector<double>& x, double target_sse);
+// Finds the coarsest step that keeps the squared error of `x` within
+// `target_sse`. The error includes `other_error`, if given: any
+// further error that depends on the plan (namely, the factors').
+CorePlan plan_core(const std::vector<double>& x, double target_sse,
+                   const std::function<double(const CorePlan&)>& other_error = {});
 
 // Codes the core according to `plan`. Its bit planes go into independent
 // segments (appended to `segments`) that can be decoded in parallel; the
 // parameters go into `meta`. Overwrites `x` with the reconstruction the decoder will see.
 void encode_core(Encoder& meta, std::vector<std::vector<uint8_t>>& segments, const CorePlan& plan,
-                 std::vector<double>& x);
-std::vector<double> decode_core(Decoder& meta, const std::vector<std::vector<uint8_t>>& segments, size_t size);
+                 std::vector<double>& x, const std::vector<size_t>& dims);
+std::vector<double> decode_core(Decoder& meta, const std::vector<std::vector<uint8_t>>& segments, const std::vector<size_t>& dims);
 
 // Factor matrices (column-major, `rows` x anything) are coded by prediction
 // down each column, with a uniform quantizer of the given step (in data units)
