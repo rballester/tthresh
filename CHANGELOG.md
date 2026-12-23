@@ -5,9 +5,13 @@ tthresh follows [semantic versioning](https://semver.org). The version is set in
 files carry their own format version, which changes only when the format does;
 a change of format is a major release.
 
-## Unreleased
+## 2.1.0 (2026-12-23)
 
-- New compressed format (format version 2): files from 2.0.0 cannot be read.
+As an exception to the rule above, this minor release changes the compressed format,
+because 2.0.0 had been out for only five days.
+
+- New compressed format (format version 2): files from 2.0.0 cannot be read, nor can
+  2.0.0 read files from this version. Decompress them with 2.0.0.
 - The core's quantization step is now any real number, chosen to meet the error
   target exactly, instead of a power of two with a partially coded last bit plane.
   Core and factor errors are balanced in the same search.
