@@ -44,7 +44,7 @@ This produces the executable `build/tthresh`. Useful CMake options:
 
 Run the tests with `ctest --test-dir build`.
 
-**Note:** version 2 uses a new compressed format, which is smaller and faster to decode. Files compressed with earlier versions must be decompressed with those versions. Compressed files carry a format version, and tthresh refuses files from another format with a clear message. `tthresh --version` prints both versions; see [CHANGELOG.md](CHANGELOG.md) for what changed.
+**Note:** version 2 uses a new compressed format, which is smaller and faster to decode. Version 2.1.0 changed it again, so it cannot read files from 2.0.0. Files compressed with earlier versions must be decompressed with those versions. Compressed files carry a format version, and tthresh refuses files from another format with a clear message. `tthresh --version` prints both versions; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ### Usage
 
